@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aplikasi Ujian CBT Offline</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { margin: 0; padding: 0; background-color: #f0f2f5; color: #333; }
+    .container { max-width: 800px; margin: 30px auto; background: #fff; padding: 25px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    h1, h2, h3 { margin-top: 0; color: #1a73e8; }
+    .hidden { display: none !important; }
+    .form-group { margin-bottom: 15px; }
+    label { display: block; font-weight: 600; margin-bottom: 5px; }
+    input[type="text"], input[type="password"] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 16px; }
+    button { background-color: #1a73e8; color: white; border: none; padding: 12px 20px; border-radius: 6px; font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+    button:hover { background-color: #1557b0; }
+    button.btn-secondary { background-color: #5f6368; }
+    button.btn-secondary:hover { background-color: #3c4043; }
+    button.btn-success { background-color: #188038; }
+    button.btn-success:hover { background-color: #13652c; }
+    button.btn-danger { background-color: #d93025; }
+    button.btn-danger:hover { background-color: #b31412; }
+    .header-ujian { display: flex; justify-content: space-between; align-items: center; background: #e8f0fe; padding: 12px 20px; border-radius: 8px; margin-bottom: 20px; font-weight: bold; }
+    .timer { color: #d93025; font-size: 18px; }
+    .soal-box { font-size: 17px; line-height: 1.6; margin-bottom: 20px; padding: 15px; background: #fafafa; border-left: 4px solid #1a73e8; border-radius: 4px; }
+    .soal-img { max-width: 100%; max-height: 300px; display: block; margin: 10px 0; border-radius: 6px; }
+    .opsi-item { display: block; padding: 12px 15px; margin-bottom: 10px; border: 2px solid #e0e0e0; border-radius: 8px; cursor: pointer; transition: all 0.2s; }
+    .opsi-item:hover { background-color: #f1f3f4; }
+    .opsi-item.selected { border-color: #1a73e8; background-color: #e8f0fe; font-weight: 600; }
+    .navigasi-btn { display: flex; justify-content: space-between; margin-top: 25px; }
+    .nomor-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 25px; padding-top: 15px; border-top: 1px solid #eee; }
+    .num-box { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; border: 1px solid #ccc; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    .num-box.active { border: 2px solid #1a73e8; }
+    .num-box.answered { background-color: #188038; color: white; border-color: #188038; }
+    .status-badge { padding: 10px 14px; border-radius: 6px; font-size: 14px; margin-bottom: 15px; font-weight: 500; }
+    .status-ok { background: #e6f4ea; color: #137333; }
+    .status-warn { background: #fce8e6; color: #c5221f; }
+    .tab-menu { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+  </style>
+</head>
+<body>
+
+  <!-- HALAMAN 1: LOGIN SISWA & PANEL ADMIN -->
+  <div id="view-login" class="container">
+    <div class="tab-menu">
+      <button type="button" onclick="switchTab('siswa')" id="btn-tab-siswa">Login Peserta Ujian</button>
+      <button type="button" onclick="switchTab('admin')" id="btn-tab-admin" class="btn-secondary">Panel Admin / Guru</button>
+    </div>
+
+    <!-- Form Siswa -->
+    <div id="panel-siswa">
+      <h2>Masuk Ruang Ujian (Mode Offline)</h2>
+      <div id="status-bank-soal" class="status-badge status-warn">Memeriksa ketersediaan soal lokal...</div>
+      <div class="form-group">
+        <label>Nama Lengkap</label>
+        <input type="text" id="input-nama" placeholder="Masukkan nama lengkap Anda">
+      </div>
+      <div class="form-group">
+        <label>Kelas / Ruang</label>
+        <input type="text" id="input-kelas" placeholder="Contoh: XII IPA 1">
+      </div>
+      <div class="form-group">
+        <label>Token Ujian</label>
+        <input type="text" id="input-token" placeholder="Masukkan token dari pengawas">
+      </div>
+      <button type="button" onclick="mulaiUjian()" style="width: 100%;">Mulai Mengerjakan Ujian</button>
+    </div>
+
+    <!-- Form Admin -->
+    <div id="panel-admin" class="hidden">
+      <h2>Persiapan Soal (Online)</h2>
+      <p>Pastikan perangkat terhubung ke internet saat mengunduh paket soal dari server.</p>
+      <div class="form-group">
+        <label>Password Admin (Kosongkan jika belum pernah unduh soal)</label>
+        <input type="password" id="admin-pass-download" placeholder="Masukkan password admin">
+      </div>
+      <button type="button" onclick="unduhPaketSoal()" class="btn-success">Unduh & Simpan Paket Soal ke Perangkat</button>
+      <button type="button" onclick="resetDataLokal()" class="btn-danger" style="margin-left: 10px;">Hapus Data Lokal</button>
+      <p id="log-admin" style="margin-top: 15px; font-weight: bold;"></p>
+    </div>
+  </div>
+
+  <!-- HALAMAN 2: RUANG UJIAN OFFLINE -->
+  <div id="view-ujian" class="container hidden">
+    <div class="header-ujian">
+      <div>
+        <span id="disp-nama">Peserta</span> (<span id="disp-kelas">-</span>)<br>
+        <small style="color:#5f6368;">Peringatan Keluar Layar: <span id="disp-pelanggaran">0</span>x</small>
+      </div>
+      <div class="timer">Sisa Waktu: <span id="disp-timer">00:00</span></div>
+    </div>
+
+    <div>
+      <h3>Soal No. <span id="nomor-aktif">1</span> dari <span id="total-soal">0</span></h3>
+      <div id="konten-soal" class="soal-box"></div>
+      <div id="konten-opsi"></div>
+    </div>
+
+    <div class="navigasi-btn">
+      <button type="button" onclick="navigasiSoal(-1)" id="btn-prev" class="btn-secondary">&laquo; Sebelumnya</button>
+      <button type="button" onclick="navigasiSoal(1)" id="btn-next">Selanjutnya &raquo;</button>
+      <button type="button" onclick="konfirmasiSelesai()" id="btn-finish" class="btn-success hidden">Selesai Ujian</button>
+    </div>
+
+    <div class="nomor-grid" id="grid-nomor"></div>
+  </div>
+
+  <!-- HALAMAN 3: SELESAI & SINKRONISASI ADMIN -->
+  <div id="view-selesai" class="container hidden">
+    <h2>Ujian Telah Selesai!</h2>
+    <p>Jawaban Anda telah terkunci di perangkat ini. <strong>Serahkan perangkat kepada Pengawas / Guru</strong> untuk proses sinkronisasi nilai (membutuhkan koneksi internet).</p>
+    
+    <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+      <p><strong>Nama:</strong> <span id="selesai-nama"></span></p>
+      <p><strong>Kelas:</strong> <span id="selesai-kelas"></span></p>
+      <p><strong>Total Terjawab:</strong> <span id="selesai-terjawab"></span></p>
+      <p><strong>Catatan Pelanggaran Layar:</strong> <span id="selesai-pelanggaran"></span> kali</p>
+    </div>
+
+    <hr>
+    <h3>Panel Sinkronisasi Guru / Admin</h3>
+    <div class="form-group">
+      <label>Password Admin</label>
+      <input type="password" id="admin-pass-sync" placeholder="Masukkan password admin">
+    </div>
+    <button type="button" onclick="kirimHasilKeServer()" class="btn-success">Kirim Nilai ke Google Sheets (Online)</button>
+    <button type="button" onclick="unduhCadanganFile()" class="btn-secondary" style="margin-left: 10px;">Unduh File Cadangan (.txt)</button>
+    <p id="log-sync" style="margin-top: 15px; font-weight: bold;"></p>
+  </div>
+
+  <script>
+    // =========================================================================
+    // TEMPEL URL WEB APP GOOGLE APPS SCRIPT ANDA DI ANTARA TANDA KUTIP DI BAWAH
+    // =========================================================================
+    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxGjCCEaWqO8uyBrFdWWGVNxN65jpxwW9CYR1xnk03YkKXJslSseyq6NRb1aagdIJnadQ/exec';
+
+    let soalUjian = [];
+    let jawabanSiswa = {};
+    let indeksSoal = 0;
+    let sisaDetik = 0;
+    let timerInterval = null;
+    let jumlahPelanggaran = 0;
+    let ujianSedangBerjalan = false;
+
+    window.addEventListener('DOMContentLoaded', function() {
+      const statusUjian = localStorage.getItem('cbt_status');
+      const dataLokal = localStorage.getItem('cbt_paket_soal');
+
+      if (statusUjian === 'SELESAI') {
+        tampilkanHalamanSelesai();
+        return;
+      }
+
+      const el = document.getElementById('status-bank-soal');
+      if (dataLokal) {
+        const parsed = JSON.parse(dataLokal);
+        el.className = 'status-badge status-ok';
+        el.innerText = 'Siap Ujian Offline: Tersedia ' + parsed.soal.length + ' soal di perangkat ini.';
+      } else {
+        el.innerText = 'Belum ada soal di perangkat. Silakan klik Panel Admin / Guru untuk mengunduh soal.';
+      }
+    });
+
+    function switchTab(tab) {
+      const isSiswa = (tab === 'siswa');
+      document.getElementById('panel-siswa').classList.toggle('hidden', !isSiswa);
+      document.getElementById('panel-admin').classList.toggle('hidden', isSiswa);
+      document.getElementById('btn-tab-siswa').className = isSiswa ? '' : 'btn-secondary';
+      document.getElementById('btn-tab-admin').className = !isSiswa ? '' : 'btn-secondary';
+    }
+
+    async function unduhPaketSoal() {
+      const logEl = document.getElementById('log-admin');
+      const dataLama = JSON.parse(localStorage.getItem('cbt_paket_soal') || 'null');
+      const inputPass = document.getElementById('admin-pass-download').value;
+
+      if (!WEB_APP_URL || WEB_APP_URL.indexOf('http') !== 0) {
+        alert('Anda belum memasukkan URL Web App ke dalam kode index.html!');
+        return;
+      }
+
+      if (dataLama && inputPass !== String(dataLama.konfig.passwordAdmin)) {
+        alert('Password Admin salah!');
+        return;
+      }
+
+      logEl.style.color = '#1a73e8';
+      logEl.innerText = 'Menghubungkan ke server Google Sheets...';
+      
+      try {
+        const res = await fetch(WEB_APP_URL, { method: 'GET', redirect: 'follow' });
+        if (!res.ok) throw new Error('HTTP Error: ' + res.status);
